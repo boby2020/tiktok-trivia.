@@ -3,12 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Avatar AI TikTok Live</title>
+    <title>Avatar Umanoid AI TikTok Live</title>
     <script src="/socket.io/socket.io.js"></script>
+    <!-- Librarii Three.js si VRM pentru avatar umanoid 3D -->
+    <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+    <script src="https://unpkg.com/@pixiv/three-vrm@3.1.1/lib/three-vrm.js"></script>
     <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
         body {
-            background: radial-gradient(circle at center, #0a1128 0%, #000000 100%);
+            background: radial-gradient(circle at center, #1e1b4b 0%, #000000 100%);
             color: white;
             height: 100vh;
             overflow: hidden;
@@ -25,12 +28,11 @@
             height: 100%;
             z-index: 1;
         }
-        /* Panou de control (se poate ascunde pe live) */
         #controls {
             position: absolute;
             top: 15px;
             z-index: 10;
-            background: rgba(15, 23, 42, 0.85);
+            background: rgba(15, 23, 42, 0.9);
             backdrop-filter: blur(10px);
             padding: 12px;
             border-radius: 16px;
@@ -63,10 +65,9 @@
         button.secondary { background: #334155; }
         #status { font-size: 12px; color: #38bdf8; text-align: center; }
         
-        /* Subtitrari live pe ecran */
         #subtitle-box {
             position: absolute;
-            bottom: 140px;
+            bottom: 120px;
             z-index: 5;
             width: 88%;
             max-width: 400px;
@@ -83,10 +84,10 @@
             font-size: 18px;
             font-weight: 600;
             color: #ffffff;
-            background: rgba(0, 0, 0, 0.55);
+            background: rgba(0, 0, 0, 0.6);
             padding: 10px 16px;
             border-radius: 14px;
-            border: 1px solid rgba(56, 189, 248, 0.25);
+            border: 1px solid rgba(56, 189, 248, 0.3);
             text-shadow: 0 2px 4px rgba(0,0,0,0.9);
             min-height: 24px;
         }
@@ -108,49 +109,70 @@
 
     <div id="controls">
         <div class="row">
-            <input type="text" id="username" placeholder="Numele tău de TikTok (ex: user123)">
+            <input type="text" id="username" placeholder="Numele tău de TikTok">
             <button onclick="connectTikTok()">Conectează</button>
         </div>
         <div class="row">
-            <input type="text" id="testInput" placeholder="Scrie un mesaj de test...">
+            <input type="text" id="testInput" placeholder="Mesaj de test...">
             <button class="secondary" onclick="sendTest()">Test</button>
         </div>
-        <div id="status">Apasă pe ecran o dată pentru a activa sunetul</div>
+        <div id="status">Atinge ecranul pentru activare audio</div>
     </div>
 
     <canvas id="avatarCanvas"></canvas>
 
     <div id="subtitle-box">
         <div id="user-msg"></div>
-        <div id="ai-reply">Bună! Sunt pregătită de live!</div>
+        <div id="ai-reply">Se încarcă avatarul 3D...</div>
     </div>
 
     <script>
         const socket = io();
-        const canvas = document.getElementById('avatarCanvas');
-        const ctx = canvas.getContext('2d');
-        
         let audioCtx, analyser, dataArray;
         let isAudioInitialized = false;
         let isSpeaking = false;
+        let currentVrm = undefined;
 
-        // Redimensionare canvas
-        function resize() {
-            canvas.width = window.innerWidth;
-            canvas.height = window.innerHeight;
-        }
-        window.addEventListener('resize', resize);
-        resize();
+        // Configurare Scena 3D Three.js
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(30, window.innerWidth / window.innerHeight, 0.1, 20);
+        camera.position.set(0, 1.4, 1.6); // Pozitionat pe bust / fata
 
-        // Activare audio la prima atingere pe ecran (necesar pe telefoane)
+        const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('avatarCanvas'), antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+
+        // Lumina
+        const light = new THREE.DirectionalLight(0xffffff, Math.PI);
+        light.position.set(1, 1, 1).normalize();
+        scene.add(light);
+        scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+
+        // Incarcare model VRM umanoid 3D standard (exemplu public stabil)
+        const loader = new THREE.GLTFLoader();
+        loader.load(
+            'https://cdn.jsdelivr.net/gh/three-vrm/three-vrm@master/packages/three-vrm/examples/models/three-vrm-girl.vrm',
+            (gltf) => {
+                THREE.VRM.from(gltf).then((vrm) => {
+                    currentVrm = vrm;
+                    scene.add(vrm.scene);
+                    vrm.scene.rotation.y = Math.PI; // Întoarsă spre cameră
+                    document.getElementById('ai-reply').innerText = 'Avatar pregătit! Conectează-te.';
+                });
+            },
+            (progress) => console.log('Se încarcă avatarul...', (progress.loaded / progress.total * 100) + '%'),
+            (error) => console.error('Eroare încărcare avatar:', error)
+        );
+
+        // Activare audio la atingerea ecranului
         document.body.addEventListener('click', () => {
             if (!isAudioInitialized) {
                 audioCtx = new (window.AudioContext || window.webkitAudioContext)();
                 analyser = audioCtx.createAnalyser();
-                analyser.fftSize = 128;
+                analyser.fftSize = 64;
                 dataArray = new Uint8Array(analyser.frequencyBinCount);
                 isAudioInitialized = true;
-                document.getElementById('status').innerText = 'Audio activat! Conectează-te la TikTok.';
+                document.getElementById('status').innerText = 'Audio activat!';
             }
         }, { once: true });
 
@@ -168,7 +190,7 @@
 
         function connectTikTok() {
             const user = document.getElementById('username').value;
-            if (!user) return alert('Introdu numele de utilizator TikTok!');
+            if (!user) return alert('Introdu numele de utilizator!');
             document.getElementById('status').innerText = 'Se conectează...';
             socket.emit('connect-tiktok', user);
         }
@@ -180,17 +202,13 @@
             document.getElementById('testInput').value = '';
         }
 
-        socket.on('status', (msg) => {
-            document.getElementById('status').innerText = msg;
-        });
+        socket.on('status', (msg) => document.getElementById('status').innerText = msg);
 
-        // Cand serverul trimite vocea in romana
         socket.on('avatar-speak', (data) => {
             document.getElementById('user-msg').innerText = `${data.user}: "${data.comment}"`;
             document.getElementById('ai-reply').innerText = data.reply;
 
             const audio = new Audio(data.audio);
-            
             if (isAudioInitialized) {
                 const source = audioCtx.createMediaElementSource(audio);
                 source.connect(analyser);
@@ -202,72 +220,44 @@
 
             audio.onended = () => {
                 isSpeaking = false;
+                if (currentVrm) currentVrm.humanoid.getBoneNode(THREE.VRMHumanoidBoneName.Jaw).rotation.x = 0;
                 socket.emit('finished-speaking');
             };
         });
 
-        // Generare particule pentru avatarul holografic
-        const particles = [];
-        for (let i = 0; i < 450; i++) {
-            const theta = Math.random() * Math.PI * 2;
-            const phi = Math.acos((Math.random() * 2) - 1);
-            particles.push({
-                theta,
-                phi,
-                size: Math.random() * 2.5 + 1,
-                speed: (Math.random() - 0.5) * 0.015,
-                color: Math.random() > 0.3 ? '#38bdf8' : '#facc15'
-            });
-        }
+        const clock = new THREE.Clock();
 
-        // Animatie continua sincrona cu vocea
         function animate() {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            requestAnimationFrame(animate);
 
+            const deltaTime = clock.getDelta();
             let volume = 0;
+
             if (isSpeaking && analyser) {
                 analyser.getByteFrequencyData(dataArray);
                 let sum = 0;
                 for (let i = 0; i < dataArray.length; i++) sum += dataArray[i];
-                volume = (sum / dataArray.length) / 255; // Valoare intre 0 si 1
+                volume = (sum / dataArray.length) / 255;
             }
 
-            const centerX = canvas.width / 2;
-            const centerY = canvas.height / 2 - 40;
-            const baseRadius = Math.min(canvas.width, canvas.height) * 0.28;
-            const dynamicRadius = baseRadius + (volume * 75);
+            // Mișcare automată a buzelor (maxilarului) în funcție de voce
+            if (currentVrm) {
+                currentVrm.update(deltaTime);
+                const jawBone = currentVrm.humanoid.getBoneNode(THREE.VRMHumanoidBoneName.Jaw);
+                if (jawBone) {
+                    jawBone.rotation.x = volume * 0.4; // Deschide gura după volumul vocii
+                }
+            }
 
-            // Aura luminoasa din spate
-            const gradient = ctx.createRadialGradient(centerX, centerY, baseRadius * 0.2, centerX, centerY, dynamicRadius * 1.4);
-            gradient.addColorStop(0, isSpeaking ? 'rgba(56, 189, 248, 0.35)' : 'rgba(56, 189, 248, 0.12)');
-            gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
-            ctx.fillStyle = gradient;
-            ctx.beginPath();
-            ctx.arc(centerX, centerY, dynamicRadius * 1.4, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Desenare particule 3D
-            particles.forEach(p => {
-                p.theta += p.speed + (volume * 0.03);
-                const x3d = dynamicRadius * Math.sin(p.phi) * Math.cos(p.theta);
-                const y3d = dynamicRadius * Math.cos(p.phi);
-                const z3d = dynamicRadius * Math.sin(p.phi) * Math.sin(p.theta);
-
-                const scale = 300 / (300 + z3d);
-                const x2d = centerX + x3d * scale;
-                const y2d = centerY + y3d * scale;
-
-                ctx.fillStyle = p.color;
-                ctx.globalAlpha = Math.max(0.15, scale * 0.8);
-                ctx.beginPath();
-                ctx.arc(x2d, y2d, p.size * scale * (1 + volume * 0.8), 0, Math.PI * 2);
-                ctx.fill();
-            });
-
-            ctx.globalAlpha = 1;
-            requestAnimationFrame(animate);
+            renderer.render(scene, camera);
         }
         animate();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
     </script>
 </body>
 </html>
