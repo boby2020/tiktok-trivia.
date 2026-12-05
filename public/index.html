@@ -6,7 +6,6 @@
     <title>Avatar AI TikTok Live</title>
     <script src="/socket.io/socket.io.js"></script>
     
-    <!-- Import Map oficial pentru Three.js si VRM (rezolva eroarea de incarcare) -->
     <script type="importmap">
     {
         "imports": {
@@ -29,7 +28,6 @@
             align-items: center;
             justify-content: center;
         }
-        /* Aura luminoasa cu particule din spatele avatarului (ca in live-ul din poza) */
         #aura {
             position: absolute;
             width: 340px;
@@ -41,7 +39,7 @@
             left: 50%;
             transform: translate(-50%, -50%);
             z-index: 0;
-            transition: transform 0.1s ease-out, box-shadow 0.1s ease-out;
+            transition: transform 0.1s ease-out;
         }
         canvas {
             position: absolute;
@@ -139,16 +137,16 @@
             <button id="connectBtn">Conectează</button>
         </div>
         <div class="row">
-            <input type="text" id="testInput" placeholder="Scrie un mesaj de test...">
+            <input type="text" id="testInput" placeholder="Mesaj de test...">
             <button class="secondary" id="testBtn">Test</button>
         </div>
         <div class="row">
             <label class="file-btn" style="width: 100%;">
-                Încarcă alt avatar (.vrm) din telefon
+                Încarcă alt avatar (.vrm)
                 <input type="file" id="vrmUpload" accept=".vrm">
             </label>
         </div>
-        <div id="status">Se încarcă avatarul 3D...</div>
+        <div id="status">Se încarcă avatarul...</div>
     </div>
 
     <canvas id="avatarCanvas"></canvas>
@@ -169,96 +167,73 @@
         let isSpeaking = false;
         let currentVrm = null;
 
-        // 1. Configurare Scena 3D
         const canvas = document.getElementById('avatarCanvas');
         const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
         renderer.setSize(window.innerWidth, window.innerHeight);
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-        renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.1;
 
         const scene = new THREE.Scene();
 
-        // Camera incadrata frumos pe bust si fata (stil portret TikTok)
+        // Camera mutată puțin mai în față și centrată exact pe fața avatarului
         const camera = new THREE.PerspectiveCamera(28, window.innerWidth / window.innerHeight, 0.1, 20);
-        camera.position.set(0, 1.38, 1.25);
-        camera.lookAt(0, 1.35, 0);
+        camera.position.set(0, 1.42, 1.15);
+        camera.lookAt(0, 1.38, 0);
 
-        // Iluminare cinematografica (fata luminata cald + contur albastru din spate)
-        const frontLight = new THREE.DirectionalLight(0xfff5eb, 2.2);
-        frontLight.position.set(0.5, 1.8, 2.0);
+        const frontLight = new THREE.DirectionalLight(0xfff5eb, 2.4);
+        frontLight.position.set(0, 1.8, 2.5);
         scene.add(frontLight);
 
-        const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.8);
+        const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.5);
         rimLight.position.set(-1.5, 1.8, -1.5);
         scene.add(rimLight);
 
-        const ambientLight = new THREE.AmbientLight(0xffffff, 0.8);
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.9);
         scene.add(ambientLight);
 
-        // 2. Loader pentru modele VRM (personaje 3D umane/anime detaliate)
         const loader = new GLTFLoader();
         loader.register((parser) => new VRMLoaderPlugin(parser));
 
-        // Link oficial si stabil catre un model feminin 3D complet
         const DEFAULT_AVATAR_URL = 'https://cdn.jsdelivr.net/gh/pixiv/three-vrm@dev/packages/three-vrm/examples/models/VRM1_Constraint_Twist_Sample.vrm';
 
         function loadAvatar(url) {
-            document.getElementById('status').innerText = 'Se descarcă modelul 3D...';
+            document.getElementById('status').innerText = 'Se descarcă modelul...';
             
-            loader.load(
-                url,
-                (gltf) => {
-                    if (currentVrm) {
-                        scene.remove(currentVrm.scene);
-                        VRMUtils.deepDispose(currentVrm.scene);
-                    }
-
-                    const vrm = gltf.userData.vrm;
-                    VRMUtils.removeUnnecessaryVertices(gltf.scene);
-                    VRMUtils.removeUnnecessaryJoints(gltf.scene);
-
-                    // Rotim avatarul sa priveasca spre camera
-                    vrm.scene.rotation.y = Math.PI;
-                    
-                    // Coboram bratele din pozitia T-pose intr-o pozitie naturala relaxata
-                    const leftUpperArm = vrm.humanoid?.getNormalizedBoneNode('leftUpperArm');
-                    const rightUpperArm = vrm.humanoid?.getNormalizedBoneNode('rightUpperArm');
-                    if (leftUpperArm) leftUpperArm.rotation.z = 1.25;
-                    if (rightUpperArm) rightUpperArm.rotation.z = -1.25;
-
-                    scene.add(vrm.scene);
-                    currentVrm = vrm;
-
-                    document.getElementById('status').innerText = 'Atinge ecranul o dată pentru sunet!';
-                    document.getElementById('ai-reply').innerText = 'Bună! Sunt gata de live pe TikTok!';
-                },
-                (progress) => {
-                    if (progress.total > 0) {
-                        const pct = Math.round((progress.loaded / progress.total) * 100);
-                        document.getElementById('status').innerText = `Se încarcă avatarul: ${pct}%`;
-                    }
-                },
-                (error) => {
-                    console.error(error);
-                    document.getElementById('status').innerText = 'Eroare la încărcarea modelului. Încearcă alt fișier .vrm';
+            loader.load(url, (gltf) => {
+                if (currentVrm) {
+                    scene.remove(currentVrm.scene);
+                    VRMUtils.deepDispose(currentVrm.scene);
                 }
-            );
+
+                const vrm = gltf.userData.vrm;
+                VRMUtils.removeUnnecessaryVertices(gltf.scene);
+                VRMUtils.removeUnnecessaryJoints(gltf.scene);
+
+                // CORECTAT: Setat la 0 pentru ca fața să fie întoarsă direct spre cameră
+                vrm.scene.rotation.y = 0;
+
+                const leftUpperArm = vrm.humanoid?.getNormalizedBoneNode('leftUpperArm');
+                const rightUpperArm = vrm.humanoid?.getNormalizedBoneNode('rightUpperArm');
+                if (leftUpperArm) leftUpperArm.rotation.z = 1.25;
+                if (rightUpperArm) rightUpperArm.rotation.z = -1.25;
+
+                scene.add(vrm.scene);
+                currentVrm = vrm;
+
+                document.getElementById('status').innerText = 'Atinge ecranul pentru sunet!';
+                document.getElementById('ai-reply').innerText = 'Bună! Acum mă vezi cu fața spre tine!';
+            }, undefined, (error) => {
+                console.error(error);
+                document.getElementById('status').innerText = 'Eroare la încărcare.';
+            });
         }
 
-        // Incarcam avatarul implicit la pornire
         loadAvatar(DEFAULT_AVATAR_URL);
 
-        // Permitem utilizatorului sa incarce si propriul fisier .vrm din telefon
         document.getElementById('vrmUpload').addEventListener('change', (e) => {
             const file = e.target.files[0];
-            if (file) {
-                const blobUrl = URL.createObjectURL(file);
-                loadAvatar(blobUrl);
-            }
+            if (file) loadAvatar(URL.createObjectURL(file));
         });
 
-        // 3. Activare Audio la atingerea ecranului
         document.body.addEventListener('click', () => {
             if (!isAudioInitialized) {
                 audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -266,27 +241,20 @@
                 analyser.fftSize = 64;
                 dataArray = new Uint8Array(analyser.frequencyBinCount);
                 isAudioInitialized = true;
-                document.getElementById('status').innerText = 'Audio activat! Conectează-te la TikTok.';
+                document.getElementById('status').innerText = 'Audio activat!';
             }
         }, { once: true });
 
-        // Controale UI
         document.getElementById('toggle-ui').addEventListener('click', () => {
             const panel = document.getElementById('controls');
             const btn = document.getElementById('toggle-ui');
-            if (panel.style.display === 'none') {
-                panel.style.display = 'flex';
-                btn.innerText = 'Ascunde Meniu';
-            } else {
-                panel.style.display = 'none';
-                btn.innerText = 'Arată Meniu';
-            }
+            panel.style.display = panel.style.display === 'none' ? 'flex' : 'none';
+            btn.innerText = panel.style.display === 'none' ? 'Arată Meniu' : 'Ascunde Meniu';
         });
 
         document.getElementById('connectBtn').addEventListener('click', () => {
             const user = document.getElementById('username').value;
-            if (!user) return alert('Introdu numele de utilizator TikTok!');
-            document.getElementById('status').innerText = 'Se conectează...';
+            if (!user) return alert('Introdu numele de TikTok!');
             socket.emit('connect-tiktok', user);
         });
 
@@ -299,7 +267,6 @@
 
         socket.on('status', (msg) => document.getElementById('status').innerText = msg);
 
-        // 4. Redare Voce si Sincronizare Buze
         socket.on('avatar-speak', (data) => {
             document.getElementById('user-msg').innerText = `${data.user}: "${data.comment}"`;
             document.getElementById('ai-reply').innerText = data.reply;
@@ -312,7 +279,7 @@
             }
 
             isSpeaking = true;
-            audio.play().catch(e => console.log('Eroare redare:', e));
+            audio.play().catch(e => console.log(e));
 
             audio.onended = () => {
                 isSpeaking = false;
@@ -320,7 +287,6 @@
             };
         });
 
-        // 5. Animatie realista (Clipit, miscarea capului si sincronizarea gurii pe silabe)
         const clock = new THREE.Clock();
         const aura = document.getElementById('aura');
         let blinkTimer = 0;
@@ -338,26 +304,15 @@
                 volume = (sum / dataArray.length) / 255;
             }
 
-            // Pulsatie aura din spate
-            const auraScale = 1 + (volume * 0.25);
-            aura.style.transform = `translate(-50%, -50%) scale(${auraScale})`;
+            aura.style.transform = `translate(-50%, -50%) scale(${1 + (volume * 0.25)})`;
 
             if (currentVrm) {
-                // Miscari naturale ale capului si corpului (idle animation)
                 const head = currentVrm.humanoid?.getNormalizedBoneNode('head');
-                const neck = currentVrm.humanoid?.getNormalizedBoneNode('neck');
-                const spine = currentVrm.humanoid?.getNormalizedBoneNode('spine');
-
                 if (head) {
-                    head.rotation.y = Math.sin(elapsedTime * 0.8) * 0.08;
-                    head.rotation.x = Math.sin(elapsedTime * 1.1) * 0.04 + (isSpeaking ? Math.sin(elapsedTime * 6) * 0.03 : 0);
-                    head.rotation.z = Math.cos(elapsedTime * 0.7) * 0.04;
-                }
-                if (spine) {
-                    spine.rotation.x = Math.sin(elapsedTime * 1.5) * 0.015; // Respiratie
+                    head.rotation.y = Math.sin(elapsedTime * 0.8) * 0.06;
+                    head.rotation.x = Math.sin(elapsedTime * 1.1) * 0.03 + (isSpeaking ? Math.sin(elapsedTime * 6) * 0.03 : 0);
                 }
 
-                // Clipit automat la fiecare ~3.5 secunde
                 blinkTimer += deltaTime;
                 if (currentVrm.expressionManager) {
                     if (blinkTimer > 3.5 && blinkTimer < 3.65) {
@@ -367,11 +322,9 @@
                         blinkTimer = 0;
                     }
 
-                    // Zambet usor permanent + miscarea buzelor (aa, oh) dupa voce
-                    currentVrm.expressionManager.setValue('happy', 0.25);
-                    const mouthOpen = Math.min(1.0, volume * 2.8);
+                    currentVrm.expressionManager.setValue('happy', 0.3);
+                    const mouthOpen = Math.min(1.0, volume * 3.0);
                     currentVrm.expressionManager.setValue('aa', mouthOpen);
-                    currentVrm.expressionManager.setValue('oh', mouthOpen * 0.3);
                 }
 
                 currentVrm.update(deltaTime);
