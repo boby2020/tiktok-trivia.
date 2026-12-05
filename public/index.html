@@ -17,7 +17,7 @@
     </script>
 
     <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
         body {
             background: radial-gradient(circle at 50% 42%, #0c4a6e 0%, #090d16 55%, #000000 100%);
             color: white;
@@ -53,7 +53,7 @@
             position: absolute;
             top: 15px;
             z-index: 10;
-            background: rgba(15, 23, 42, 0.88);
+            background: rgba(15, 23, 42, 0.92);
             backdrop-filter: blur(12px);
             padding: 12px;
             border-radius: 16px;
@@ -74,7 +74,7 @@
             color: white;
             font-size: 14px;
         }
-        button, .file-btn {
+        button {
             padding: 10px 14px;
             border-radius: 10px;
             border: none;
@@ -83,10 +83,8 @@
             font-weight: bold;
             font-size: 13px;
             cursor: pointer;
-            text-align: center;
         }
-        button.secondary, .file-btn { background: #334155; }
-        input[type="file"] { display: none; }
+        button.secondary { background: #334155; }
         #status { font-size: 12px; color: #38bdf8; text-align: center; }
         
         #subtitle-box {
@@ -133,27 +131,18 @@
 
     <div id="controls">
         <div class="row">
-            <input type="text" id="username" placeholder="Numele tău de TikTok">
-            <button id="connectBtn">Conectează</button>
+            <input type="text" id="simUser" placeholder="Nume spectator...">
+            <input type="text" id="simText" placeholder="Mesaj primit...">
+            <button onclick="simulateMessage()">Răspunde</button>
         </div>
-        <div class="row">
-            <input type="text" id="testInput" placeholder="Mesaj de test...">
-            <button class="secondary" id="testBtn">Test</button>
-        </div>
-        <div class="row">
-            <label class="file-btn" style="width: 100%;">
-                Încarcă alt avatar (.vrm)
-                <input type="file" id="vrmUpload" accept=".vrm">
-            </label>
-        </div>
-        <div id="status">Se încarcă avatarul...</div>
+        <div id="status">Atinge ecranul o dată pentru activare sunet!</div>
     </div>
 
     <canvas id="avatarCanvas"></canvas>
 
     <div id="subtitle-box">
         <div id="user-msg"></div>
-        <div id="ai-reply">Se pregătește prezentatoarea...</div>
+        <div id="ai-reply">Avatar pregătit și optimizat!</div>
     </div>
 
     <script type="module">
@@ -173,67 +162,32 @@
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
         const scene = new THREE.Scene();
-
-        // Camera mutată puțin mai în față și centrată exact pe fața avatarului
         const camera = new THREE.PerspectiveCamera(28, window.innerWidth / window.innerHeight, 0.1, 20);
         camera.position.set(0, 1.42, 1.15);
         camera.lookAt(0, 1.38, 0);
 
-        const frontLight = new THREE.DirectionalLight(0xfff5eb, 2.4);
-        frontLight.position.set(0, 1.8, 2.5);
-        scene.add(frontLight);
-
-        const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.5);
-        rimLight.position.set(-1.5, 1.8, -1.5);
-        scene.add(rimLight);
-
-        const ambientLight = new THREE.AmbientLight(0xffffff, 0.9);
-        scene.add(ambientLight);
+        scene.add(new THREE.DirectionalLight(0xfff5eb, 2.4)).position.set(0, 1.8, 2.5);
+        scene.add(new THREE.DirectionalLight(0x38bdf8, 1.5)).position.set(-1.5, 1.8, -1.5);
+        scene.add(new THREE.AmbientLight(0xffffff, 0.9));
 
         const loader = new GLTFLoader();
         loader.register((parser) => new VRMLoaderPlugin(parser));
 
         const DEFAULT_AVATAR_URL = 'https://cdn.jsdelivr.net/gh/pixiv/three-vrm@dev/packages/three-vrm/examples/models/VRM1_Constraint_Twist_Sample.vrm';
 
-        function loadAvatar(url) {
-            document.getElementById('status').innerText = 'Se descarcă modelul...';
-            
-            loader.load(url, (gltf) => {
-                if (currentVrm) {
-                    scene.remove(currentVrm.scene);
-                    VRMUtils.deepDispose(currentVrm.scene);
-                }
-
-                const vrm = gltf.userData.vrm;
-                VRMUtils.removeUnnecessaryVertices(gltf.scene);
-                VRMUtils.removeUnnecessaryJoints(gltf.scene);
-
-                // CORECTAT: Setat la 0 pentru ca fața să fie întoarsă direct spre cameră
-                vrm.scene.rotation.y = 0;
-
-                const leftUpperArm = vrm.humanoid?.getNormalizedBoneNode('leftUpperArm');
-                const rightUpperArm = vrm.humanoid?.getNormalizedBoneNode('rightUpperArm');
-                if (leftUpperArm) leftUpperArm.rotation.z = 1.25;
-                if (rightUpperArm) rightUpperArm.rotation.z = -1.25;
-
-                scene.add(vrm.scene);
-                currentVrm = vrm;
-
-                document.getElementById('status').innerText = 'Atinge ecranul pentru sunet!';
-                document.getElementById('ai-reply').innerText = 'Bună! Acum mă vezi cu fața spre tine!';
-            }, undefined, (error) => {
-                console.error(error);
-                document.getElementById('status').innerText = 'Eroare la încărcare.';
-            });
-        }
-
-        loadAvatar(DEFAULT_AVATAR_URL);
-
-        document.getElementById('vrmUpload').addEventListener('change', (e) => {
-            const file = e.target.files[0];
-            if (file) loadAvatar(URL.createObjectURL(file));
+        loader.load(DEFAULT_AVATAR_URL, (gltf) => {
+            const vrm = gltf.userData.vrm;
+            vrm.scene.rotation.y = 0;
+            const leftArm = vrm.humanoid?.getNormalizedBoneNode('leftUpperArm');
+            const rightArm = vrm.humanoid?.getNormalizedBoneNode('rightUpperArm');
+            if (leftArm) leftArm.rotation.z = 1.25;
+            if (rightArm) rightArm.rotation.z = -1.25;
+            scene.add(vrm.scene);
+            currentVrm = vrm;
+            document.getElementById('status').innerText = 'Avatar încărcat! Atinge ecranul.';
         });
 
+        // Activare audio
         document.body.addEventListener('click', () => {
             if (!isAudioInitialized) {
                 audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -241,7 +195,7 @@
                 analyser.fftSize = 64;
                 dataArray = new Uint8Array(analyser.frequencyBinCount);
                 isAudioInitialized = true;
-                document.getElementById('status').innerText = 'Audio activat!';
+                document.getElementById('status').innerText = 'Sunet activat și pregătit!';
             }
         }, { once: true });
 
@@ -252,20 +206,14 @@
             btn.innerText = panel.style.display === 'none' ? 'Arată Meniu' : 'Ascunde Meniu';
         });
 
-        document.getElementById('connectBtn').addEventListener('click', () => {
-            const user = document.getElementById('username').value;
-            if (!user) return alert('Introdu numele de TikTok!');
-            socket.emit('connect-tiktok', user);
-        });
-
-        document.getElementById('testBtn').addEventListener('click', () => {
-            const text = document.getElementById('testInput').value;
+        window.simulateMessage = function() {
+            const user = document.getElementById('simUser').value || 'Mihai';
+            const text = document.getElementById('simText').value;
             if (!text) return;
-            socket.emit('test-message', text);
-            document.getElementById('testInput').value = '';
-        });
 
-        socket.on('status', (msg) => document.getElementById('status').innerText = msg);
+            socket.emit('tiktok-comment', { user, text });
+            document.getElementById('simText').value = '';
+        }
 
         socket.on('avatar-speak', (data) => {
             document.getElementById('user-msg').innerText = `${data.user}: "${data.comment}"`;
