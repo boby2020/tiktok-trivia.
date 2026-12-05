@@ -2,30 +2,20 @@
 <html lang="ro">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="theme-color" content="#020617">
-    <title>Zidul Penitenciarului - TikTok Live Fullscreen</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Avatar AI TikTok Live</title>
+    <script src="/socket.io/socket.io.js"></script>
     <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
-        html, body {
-            background: #020617;
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body {
+            background: radial-gradient(circle at center, #0a1128 0%, #000000 100%);
+            color: white;
+            height: 100vh;
             overflow: hidden;
-            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-            width: 100%;
-            height: 100%;
-            position: fixed;
-            inset: 0;
-        }
-        #game-container {
-            position: fixed;
-            inset: 0;
-            width: 100vw;
-            height: 100dvh;
-            background: #0b0f17;
-            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
         }
         canvas {
             position: absolute;
@@ -33,597 +23,251 @@
             left: 0;
             width: 100%;
             height: 100%;
-            display: block;
-            z-index: 2;
+            z-index: 1;
         }
+        /* Panou de control (se poate ascunde pe live) */
         #controls {
             position: absolute;
-            top: env(safe-area-inset-top, 12px);
-            left: 10px;
-            right: 54px;
+            top: 15px;
             z-index: 10;
-            background: rgba(15, 23, 42, 0.94);
-            backdrop-filter: blur(12px);
-            border: 1px solid rgba(56, 189, 248, 0.45);
-            border-radius: 14px;
-            padding: 10px;
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(10px);
+            padding: 12px;
+            border-radius: 16px;
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            width: 90%;
+            max-width: 380px;
             display: flex;
             flex-direction: column;
             gap: 8px;
-            transition: transform 0.3s ease, opacity 0.3s ease;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.85);
         }
-        #controls.hidden {
-            transform: translateY(-180%);
-            opacity: 0;
-            pointer-events: none;
-        }
-        .row { display: flex; gap: 6px; justify-content: center; align-items: center; flex-wrap: wrap; }
+        .row { display: flex; gap: 6px; }
         input {
-            background: #020617;
-            border: 1px solid #38bdf8;
-            color: #fff;
-            padding: 7px 10px;
-            border-radius: 8px;
-            font-size: 13px;
-            width: 130px;
+            flex: 1;
+            padding: 10px;
+            border-radius: 10px;
+            border: 1px solid #334155;
+            background: #0f172a;
+            color: white;
+            font-size: 14px;
         }
         button {
+            padding: 10px 14px;
+            border-radius: 10px;
             border: none;
-            border-radius: 8px;
-            padding: 7px 10px;
-            font-size: 12px;
+            background: #0284c7;
+            color: white;
             font-weight: bold;
             cursor: pointer;
-            color: #fff;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
         }
-        .btn-connect { background: #ec4899; }
-        .btn-voice { background: #3b82f6; }
-        .btn-test { background: #10b981; }
-        .btn-gift { background: #f59e0b; color: #000; }
-        .btn-full { background: #8b5cf6; }
-        #status { font-size: 11px; color: #94a3b8; text-align: center; }
-
+        button.secondary { background: #334155; }
+        #status { font-size: 12px; color: #38bdf8; text-align: center; }
+        
+        /* Subtitrari live pe ecran */
+        #subtitle-box {
+            position: absolute;
+            bottom: 140px;
+            z-index: 5;
+            width: 88%;
+            max-width: 400px;
+            text-align: center;
+            pointer-events: none;
+        }
+        #user-msg {
+            font-size: 13px;
+            color: #94a3b8;
+            margin-bottom: 6px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.8);
+        }
+        #ai-reply {
+            font-size: 18px;
+            font-weight: 600;
+            color: #ffffff;
+            background: rgba(0, 0, 0, 0.55);
+            padding: 10px 16px;
+            border-radius: 14px;
+            border: 1px solid rgba(56, 189, 248, 0.25);
+            text-shadow: 0 2px 4px rgba(0,0,0,0.9);
+            min-height: 24px;
+        }
         #toggle-ui {
             position: absolute;
-            top: env(safe-area-inset-top, 12px);
-            right: 10px;
-            z-index: 11;
-            background: rgba(15, 23, 42, 0.75);
-            color: #38bdf8;
-            border: 1px solid rgba(56,189,248,0.5);
-            border-radius: 50%;
-            width: 38px;
-            height: 38px;
-            font-size: 16px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-        }
-        .bottom-banner {
-            position: absolute;
-            bottom: calc(env(safe-area-inset-bottom, 8px) + 6px);
-            left: 0;
-            right: 0;
-            text-align: center;
-            z-index: 5;
-            color: #fde047;
-            font-weight: 900;
+            top: 15px;
+            right: 15px;
+            z-index: 20;
+            background: rgba(255,255,255,0.15);
+            padding: 6px 10px;
             font-size: 12px;
-            text-shadow: 0 2px 10px rgba(0,0,0,0.95);
-            pointer-events: none;
-            letter-spacing: 0.5px;
+            border-radius: 8px;
         }
     </style>
 </head>
 <body>
 
-<div id="game-container">
-    <canvas id="wallCanvas"></canvas>
-
-    <button id="toggle-ui" onclick="toggleControls()">⚙️</button>
+    <button id="toggle-ui" onclick="toggleControls()">Ascunde Meniu</button>
 
     <div id="controls">
         <div class="row">
-            <input type="text" id="username" value="eusebiusebisebi" placeholder="User TikTok">
-            <button class="btn-connect" onclick="connectTikTok()">Conectează</button>
-            <button class="btn-full" onclick="enterFullscreen()">⛶ Tot Ecranul</button>
+            <input type="text" id="username" placeholder="Numele tău de TikTok (ex: user123)">
+            <button onclick="connectTikTok()">Conectează</button>
         </div>
         <div class="row">
-            <button class="btn-voice" id="voice-btn" onclick="toggleVoice()">🔊 Voce RO: ON</button>
-            <button class="btn-test" onclick="testViewer()">+ Spectator</button>
-            <button class="btn-gift" onclick="testGift()">🎁 Cadou</button>
+            <input type="text" id="testInput" placeholder="Scrie un mesaj de test...">
+            <button class="secondary" onclick="sendTest()">Test</button>
         </div>
-        <div id="status">Apasă „Tot Ecranul” pentru a ascunde bara de sus!</div>
+        <div id="status">Apasă pe ecran o dată pentru a activa sunetul</div>
     </div>
 
-    <div class="bottom-banner">
-        💥 INTRĂ PE LIVE / TAP-TAP / CADOURI = APARI PE ZID! 💥
+    <canvas id="avatarCanvas"></canvas>
+
+    <div id="subtitle-box">
+        <div id="user-msg"></div>
+        <div id="ai-reply">Bună! Sunt pregătită de live!</div>
     </div>
-</div>
 
-<script src="/socket.io/socket.io.js"></script>
-<script>
-    const socket = io();
-    const canvas = document.getElementById('wallCanvas');
-    const ctx = canvas.getContext('2d');
-    const container = document.getElementById('game-container');
+    <script>
+        const socket = io();
+        const canvas = document.getElementById('avatarCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        let audioCtx, analyser, dataArray;
+        let isAudioInitialized = false;
+        let isSpeaking = false;
 
-    let width, height;
-    function resize() {
-        width = window.innerWidth;
-        height = window.innerHeight;
-        canvas.width = width;
-        canvas.height = height;
-    }
-    window.addEventListener('resize', resize);
-    resize();
+        // Redimensionare canvas
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
 
-    // --- MOD TOT ECRANUL (ASCUNDE BARA NEAGRĂ DE SUS) ---
-    function enterFullscreen() {
-        unlockAudio();
-        const elem = document.documentElement;
-        if (!document.fullscreenElement) {
-            if (elem.requestFullscreen) {
-                elem.requestFullscreen().catch(() => {});
-            } else if (elem.webkitRequestFullscreen) {
-                elem.webkitRequestFullscreen();
+        // Activare audio la prima atingere pe ecran (necesar pe telefoane)
+        document.body.addEventListener('click', () => {
+            if (!isAudioInitialized) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                analyser = audioCtx.createAnalyser();
+                analyser.fftSize = 128;
+                dataArray = new Uint8Array(analyser.frequencyBinCount);
+                isAudioInitialized = true;
+                document.getElementById('status').innerText = 'Audio activat! Conectează-te la TikTok.';
             }
-        }
-        setTimeout(resize, 200);
-        // Ascunde automat panoul de control după activarea fullscreen-ului
-        document.getElementById('controls').classList.add('hidden');
-    }
+        }, { once: true });
 
-    // --- SISTEM AUDIO & VOCE ÎN LIMBA ROMÂNĂ ---
-    let voiceEnabled = true;
-    const speechQueue = [];
-    let isSpeaking = false;
-    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-
-    function unlockAudio() {
-        if (audioCtx.state === 'suspended') {
-            audioCtx.resume();
-        }
-    }
-    window.addEventListener('touchstart', unlockAudio, { once: true });
-    window.addEventListener('click', unlockAudio, { once: true });
-
-    function playLaserOrSpraySound() {
-        try {
-            unlockAudio();
-            const osc = audioCtx.createOscillator();
-            const gain = audioCtx.createGain();
-            osc.type = 'sawtooth';
-            osc.frequency.setValueAtTime(520, audioCtx.currentTime);
-            osc.frequency.exponentialRampToValueAtTime(110, audioCtx.currentTime + 0.18);
-            gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
-            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.18);
-            osc.connect(gain);
-            gain.connect(audioCtx.destination);
-            osc.start();
-            osc.stop(audioCtx.currentTime + 0.18);
-        } catch (e) {}
-    }
-
-    function speakRomanian(text) {
-        if (!voiceEnabled || !('speechSynthesis' in window)) return;
-        speechQueue.push(text);
-        processSpeechQueue();
-    }
-
-    function processSpeechQueue() {
-        if (isSpeaking || speechQueue.length === 0) return;
-        isSpeaking = true;
-        const text = speechQueue.shift();
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.lang = 'ro-RO';
-        utterance.rate = 1.05;
-        utterance.pitch = 1.05;
-
-        const voices = window.speechSynthesis.getVoices();
-        const roVoice = voices.find(v => v.lang.includes('ro'));
-        if (roVoice) utterance.voice = roVoice;
-
-        utterance.onend = () => { isSpeaking = false; processSpeechQueue(); };
-        utterance.onerror = () => { isSpeaking = false; processSpeechQueue(); };
-        window.speechSynthesis.speak(utterance);
-    }
-
-    function toggleVoice() {
-        voiceEnabled = !voiceEnabled;
-        const btn = document.getElementById('voice-btn');
-        if (voiceEnabled) {
-            btn.textContent = '🔊 Voce RO: ON';
-            btn.style.background = '#3b82f6';
-            speakRomanian('Vocea a fost pornită!');
-        } else {
-            btn.textContent = '🔇 Voce RO: OFF';
-            btn.style.background = '#64748b';
-            window.speechSynthesis.cancel();
-            speechQueue.length = 0;
-            isSpeaking = false;
-        }
-    }
-
-    // --- MIȘCAREA CAMEREI (PANORAMARE STÂNGA-DREAPTA) ---
-    let cameraX = 0;
-    let targetCameraX = 0;
-    const worldWidth = 1200;
-
-    const paintSplatters = [];
-    const targets = [];
-    const beams = [];
-    const maxTargets = 16;
-    const neonColors = ['#ff0055', '#00f0ff', '#fde047', '#10b981', '#a855f7', '#f97316'];
-
-    function drawPrisonEnvironment() {
-        const skyGrad = ctx.createLinearGradient(0, 0, 0, height * 0.25);
-        skyGrad.addColorStop(0, '#020617');
-        skyGrad.addColorStop(1, '#1e3a8a');
-        ctx.fillStyle = skyGrad;
-        ctx.fillRect(-200, 0, worldWidth + 400, height * 0.25);
-
-        const towerX = 850;
-        const towerY = height * 0.08;
-        ctx.fillStyle = '#0f172a';
-        ctx.fillRect(towerX - 18, towerY + 25, 36, height * 0.16);
-        ctx.fillStyle = '#1e293b';
-        ctx.fillRect(towerX - 24, towerY, 48, 28);
-        ctx.fillStyle = '#fef08a';
-        ctx.fillRect(towerX - 16, towerY + 6, 32, 12);
-
-        const wallTop = height * 0.22;
-        const wallBottom = height * 0.72;
-        const wallGrad = ctx.createLinearGradient(0, wallTop, 0, wallBottom);
-        wallGrad.addColorStop(0, '#475569');
-        wallGrad.addColorStop(0.5, '#334155');
-        wallGrad.addColorStop(1, '#1e293b');
-        ctx.fillStyle = wallGrad;
-        ctx.fillRect(-200, wallTop, worldWidth + 400, wallBottom - wallTop);
-
-        ctx.strokeStyle = 'rgba(15, 23, 42, 0.5)';
-        ctx.lineWidth = 2;
-        for (let x = -200; x < worldWidth + 400; x += 65) {
-            ctx.beginPath();
-            ctx.moveTo(x, wallTop);
-            ctx.lineTo(x, wallBottom);
-            ctx.stroke();
-        }
-
-        ctx.strokeStyle = '#94a3b8';
-        ctx.lineWidth = 2;
-        for (let x = -200; x < worldWidth + 400; x += 18) {
-            ctx.beginPath();
-            ctx.arc(x, wallTop - 8, 12, 0, Math.PI * 2);
-            ctx.stroke();
-        }
-
-        [300, 900].forEach(lx => {
-            ctx.save();
-            const glow = ctx.createRadialGradient(lx, wallTop + 35, 4, lx, wallTop + 35, 95);
-            glow.addColorStop(0, 'rgba(253, 224, 71, 0.95)');
-            glow.addColorStop(0.3, 'rgba(245, 158, 11, 0.45)');
-            glow.addColorStop(1, 'rgba(245, 158, 11, 0)');
-            ctx.fillStyle = glow;
-            ctx.beginPath();
-            ctx.arc(lx, wallTop + 35, 95, 0, Math.PI * 2);
-            ctx.fill();
-
-            ctx.fillStyle = '#fef9c3';
-            ctx.beginPath();
-            ctx.arc(lx, wallTop + 35, 8, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.restore();
-        });
-
-        const floorGrad = ctx.createLinearGradient(0, wallBottom, 0, height);
-        floorGrad.addColorStop(0, '#0f172a');
-        floorGrad.addColorStop(1, '#020617');
-        ctx.fillStyle = floorGrad;
-        ctx.fillRect(-200, wallBottom, worldWidth + 400, height - wallBottom);
-
-        paintSplatters.forEach(sp => {
-            ctx.save();
-            ctx.globalAlpha = 0.22;
-            ctx.fillStyle = sp.color;
-            ctx.beginPath();
-            ctx.ellipse(sp.x, wallBottom + (sp.y - wallTop) * 0.32, sp.radius * 0.9, 10, 0, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.restore();
-        });
-    }
-
-    class WallTarget {
-        constructor(userId, nickname, avatarUrl, points) {
-            this.userId = userId;
-            this.nickname = nickname || 'Spectator';
-            this.points = points;
-            this.color = neonColors[Math.floor(Math.random() * neonColors.length)];
-            this.img = null;
-            this.imgLoaded = false;
-            this.scale = 0.1;
-            this.targetScale = 1.0;
-
-            if (avatarUrl) {
-                const image = new Image();
-                image.crossOrigin = "Anonymous";
-                image.src = avatarUrl;
-                image.onload = () => { this.img = image; this.imgLoaded = true; };
-            }
-            this.assignSpot();
-        }
-
-        assignSpot() {
-            const wallTop = height * 0.28;
-            const wallBottom = height * 0.65;
-            this.x = 150 + Math.random() * (worldWidth - 300);
-            this.y = wallTop + Math.random() * (wallBottom - wallTop);
-            this.radius = 28 + Math.min(18, this.points / 150);
-
-            paintSplatters.push({
-                x: this.x,
-                y: this.y,
-                radius: this.radius + 18,
-                color: this.color
-            });
-            if (paintSplatters.length > 40) paintSplatters.shift();
-        }
-
-        draw() {
-            this.scale += (this.targetScale - this.scale) * 0.18;
-            ctx.save();
-            ctx.translate(this.x, this.y);
-            ctx.scale(this.scale, this.scale);
-
-            ctx.fillStyle = this.color;
-            ctx.shadowColor = this.color;
-            ctx.shadowBlur = 18;
-            ctx.beginPath();
-            ctx.arc(0, 0, this.radius + 8, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.shadowBlur = 0;
-
-            ctx.beginPath();
-            ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
-            ctx.closePath();
-            ctx.save();
-            ctx.clip();
-
-            if (this.imgLoaded && this.img) {
-                ctx.drawImage(this.img, -this.radius, -this.radius, this.radius * 2, this.radius * 2);
+        function toggleControls() {
+            const panel = document.getElementById('controls');
+            const btn = document.getElementById('toggle-ui');
+            if (panel.style.display === 'none') {
+                panel.style.display = 'flex';
+                btn.innerText = 'Ascunde Meniu';
             } else {
-                ctx.fillStyle = '#0f172a';
-                ctx.fill();
-                ctx.fillStyle = '#fff';
-                ctx.font = `bold ${Math.max(13, this.radius * 0.65)}px sans-serif`;
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText(this.nickname.substring(0, 2).toUpperCase(), 0, 0);
+                panel.style.display = 'none';
+                btn.innerText = 'Arată Meniu';
             }
-            ctx.restore();
+        }
 
-            ctx.beginPath();
-            ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 3;
-            ctx.stroke();
+        function connectTikTok() {
+            const user = document.getElementById('username').value;
+            if (!user) return alert('Introdu numele de utilizator TikTok!');
+            document.getElementById('status').innerText = 'Se conectează...';
+            socket.emit('connect-tiktok', user);
+        }
 
-            const label = '@' + this.nickname.substring(0, 11);
-            ctx.font = 'bold 11px sans-serif';
-            const textW = ctx.measureText(label).width + 12;
-            ctx.fillStyle = 'rgba(0, 0, 0, 0.82)';
+        function sendTest() {
+            const text = document.getElementById('testInput').value;
+            if (!text) return;
+            socket.emit('test-message', text);
+            document.getElementById('testInput').value = '';
+        }
+
+        socket.on('status', (msg) => {
+            document.getElementById('status').innerText = msg;
+        });
+
+        // Cand serverul trimite vocea in romana
+        socket.on('avatar-speak', (data) => {
+            document.getElementById('user-msg').innerText = `${data.user}: "${data.comment}"`;
+            document.getElementById('ai-reply').innerText = data.reply;
+
+            const audio = new Audio(data.audio);
+            
+            if (isAudioInitialized) {
+                const source = audioCtx.createMediaElementSource(audio);
+                source.connect(analyser);
+                analyser.connect(audioCtx.destination);
+            }
+
+            isSpeaking = true;
+            audio.play().catch(e => console.log('Eroare redare:', e));
+
+            audio.onended = () => {
+                isSpeaking = false;
+                socket.emit('finished-speaking');
+            };
+        });
+
+        // Generare particule pentru avatarul holografic
+        const particles = [];
+        for (let i = 0; i < 450; i++) {
+            const theta = Math.random() * Math.PI * 2;
+            const phi = Math.acos((Math.random() * 2) - 1);
+            particles.push({
+                theta,
+                phi,
+                size: Math.random() * 2.5 + 1,
+                speed: (Math.random() - 0.5) * 0.015,
+                color: Math.random() > 0.3 ? '#38bdf8' : '#facc15'
+            });
+        }
+
+        // Animatie continua sincrona cu vocea
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            let volume = 0;
+            if (isSpeaking && analyser) {
+                analyser.getByteFrequencyData(dataArray);
+                let sum = 0;
+                for (let i = 0; i < dataArray.length; i++) sum += dataArray[i];
+                volume = (sum / dataArray.length) / 255; // Valoare intre 0 si 1
+            }
+
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2 - 40;
+            const baseRadius = Math.min(canvas.width, canvas.height) * 0.28;
+            const dynamicRadius = baseRadius + (volume * 75);
+
+            // Aura luminoasa din spate
+            const gradient = ctx.createRadialGradient(centerX, centerY, baseRadius * 0.2, centerX, centerY, dynamicRadius * 1.4);
+            gradient.addColorStop(0, isSpeaking ? 'rgba(56, 189, 248, 0.35)' : 'rgba(56, 189, 248, 0.12)');
+            gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = gradient;
             ctx.beginPath();
-            ctx.roundRect(-textW / 2, this.radius + 5, textW, 18, 6);
+            ctx.arc(centerX, centerY, dynamicRadius * 1.4, 0, Math.PI * 2);
             ctx.fill();
 
-            ctx.fillStyle = '#fde047';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(label, 0, this.radius + 14);
+            // Desenare particule 3D
+            particles.forEach(p => {
+                p.theta += p.speed + (volume * 0.03);
+                const x3d = dynamicRadius * Math.sin(p.phi) * Math.cos(p.theta);
+                const y3d = dynamicRadius * Math.cos(p.phi);
+                const z3d = dynamicRadius * Math.sin(p.phi) * Math.sin(p.theta);
 
-            ctx.restore();
+                const scale = 300 / (300 + z3d);
+                const x2d = centerX + x3d * scale;
+                const y2d = centerY + y3d * scale;
+
+                ctx.fillStyle = p.color;
+                ctx.globalAlpha = Math.max(0.15, scale * 0.8);
+                ctx.beginPath();
+                ctx.arc(x2d, y2d, p.size * scale * (1 + volume * 0.8), 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            ctx.globalAlpha = 1;
+            requestAnimationFrame(animate);
         }
-    }
-
-    let gunTargetX = width / 2;
-    let gunTargetY = height * 0.45;
-    let gunRecoil = 0;
-
-    function drawWeaponAndBeams() {
-        for (let i = beams.length - 1; i >= 0; i--) {
-            const b = beams[i];
-            ctx.save();
-            ctx.strokeStyle = b.color;
-            ctx.lineWidth = b.life * 14;
-            ctx.lineCap = 'round';
-            ctx.shadowColor = b.color;
-            ctx.shadowBlur = 20;
-            ctx.globalAlpha = b.life;
-            ctx.beginPath();
-            ctx.moveTo(b.startX, b.startY);
-            ctx.lineTo(b.endX, b.endY);
-            ctx.stroke();
-
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = b.life * 5;
-            ctx.stroke();
-            ctx.restore();
-
-            b.life -= 0.06;
-            if (b.life <= 0) beams.splice(i, 1);
-        }
-
-        const baseX = width * 0.22;
-        const baseY = height * 0.96;
-        const angle = Math.atan2(gunTargetY - baseY, gunTargetX - baseX);
-        gunRecoil *= 0.82;
-
-        ctx.save();
-        ctx.translate(baseX, baseY);
-        ctx.rotate(angle);
-        ctx.translate(-gunRecoil, 0);
-
-        const gunGrad = ctx.createLinearGradient(0, -24, 150, 24);
-        gunGrad.addColorStop(0, '#1e293b');
-        gunGrad.addColorStop(0.5, '#ec4899');
-        gunGrad.addColorStop(1, '#8b5cf6');
-        ctx.fillStyle = gunGrad;
-        ctx.beginPath();
-        ctx.roundRect(0, -22, 145, 44, 12);
-        ctx.fill();
-        ctx.strokeStyle = '#38bdf8';
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
-
-        ctx.fillStyle = '#0f172a';
-        ctx.fillRect(140, -12, 24, 24);
-        ctx.fillStyle = '#00f0ff';
-        ctx.fillRect(160, -9, 6, 18);
-
-        ctx.restore();
-    }
-
-    function fireAtTarget(target) {
-        targetCameraX = Math.max(0, Math.min(worldWidth - width, target.x - width / 2));
-
-        gunTargetX = target.x - cameraX;
-        gunTargetY = target.y;
-        gunRecoil = 18;
-
-        const baseX = width * 0.22;
-        const baseY = height * 0.96;
-        const angle = Math.atan2(gunTargetY - baseY, gunTargetX - baseX);
-        const muzzleX = baseX + Math.cos(angle) * 155;
-        const muzzleY = baseY + Math.sin(angle) * 155;
-
-        beams.push({
-            startX: muzzleX,
-            startY: muzzleY,
-            endX: target.x - cameraX,
-            endY: target.y,
-            color: target.color,
-            life: 1.0
-        });
-
-        playLaserOrSpraySound();
-    }
-
-    canvas.addEventListener('pointerdown', (e) => {
-        const rect = canvas.getBoundingClientRect();
-        const clickX = e.clientX - rect.left;
-        const clickY = e.clientY - rect.top;
-
-        const worldClickX = clickX + cameraX;
-        const worldClickY = clickY;
-
-        let hit = targets.find(t => Math.hypot(t.x - worldClickX, t.y - worldClickY) <= t.radius + 25);
-        if (!hit && targets.length > 0) {
-            hit = targets[Math.floor(Math.random() * targets.length)];
-        }
-        if (hit) {
-            hit.scale = 1.35;
-            fireAtTarget(hit);
-        } else {
-            targetCameraX = Math.max(0, Math.min(worldWidth - width, worldClickX - width / 2));
-        }
-    });
-
-    function animate() {
-        cameraX += (targetCameraX - cameraX) * 0.08;
-        ctx.clearRect(0, 0, width, height);
-
-        ctx.save();
-        ctx.translate(-cameraX, 0);
-        drawPrisonEnvironment();
-        targets.forEach(t => t.draw());
-        ctx.restore();
-
-        drawWeaponAndBeams();
-        requestAnimationFrame(animate);
-    }
-
-    const greetedUsers = new Set();
-
-    socket.on('wall-action', (data) => {
-        handleViewerInteraction(data.userId, data.nickname, data.avatar, data.points, data.type);
-    });
-
-    socket.on('status-update', (data) => {
-        const st = document.getElementById('status');
-        if (data.connected) {
-            st.style.color = '#4ade80';
-            st.textContent = `🟢 Conectat la @${data.username}`;
-            speakRomanian(`Conectat la live-ul lui ${data.username}. Bun venit pe zid!`);
-        } else {
-            st.style.color = '#fbbf24';
-            st.textContent = `🟡 ${data.error}`;
-        }
-    });
-
-    function handleViewerInteraction(userId, nickname, avatar, pts, type) {
-        let existing = targets.find(t => t.userId === userId);
-        if (existing) {
-            existing.points += pts;
-            existing.radius = Math.min(48, existing.radius + 3);
-            existing.scale = 1.3;
-            fireAtTarget(existing);
-        } else {
-            if (targets.length >= maxTargets) targets.shift();
-            const newTarget = new WallTarget(userId, nickname, avatar, pts);
-            targets.push(newTarget);
-            fireAtTarget(newTarget);
-        }
-
-        if (type === 'gift') {
-            speakRomanian(`Mulțumim mult pentru cadou, ${nickname}!`);
-        } else if (!greetedUsers.has(userId)) {
-            greetedUsers.add(userId);
-            const salutari = [
-                `Bună, ${nickname}! Bun venit pe live!`,
-                `Salutare, ${nickname}! Bine ai venit!`,
-                `Hello, ${nickname}! Bun venit pe zid!`
-            ];
-            speakRomanian(salutari[Math.floor(Math.random() * salutari.length)]);
-        }
-    }
-
-    function connectTikTok() {
-        unlockAudio();
-        const user = document.getElementById('username').value.trim();
-        if (!user) return;
-        document.getElementById('status').textContent = `Se conectează la @${user}...`;
-        socket.emit('connect-tiktok', user);
-    }
-
-    function toggleControls() {
-        document.getElementById('controls').classList.toggle('hidden');
-    }
-
-    const demoNames = ["Andrei", "Maria", "Elena", "Denis", "Ioana", "Vlad", "Bianca", "Cristi", "Alex", "Raluca"];
-    function testViewer() {
-        unlockAudio();
-        const name = demoNames[Math.floor(Math.random() * demoNames.length)];
-        handleViewerInteraction('demo_' + Math.random(), name, null, 25, 'member');
-    }
-
-    function testGift() {
-        unlockAudio();
-        const name = demoNames[Math.floor(Math.random() * demoNames.length)];
-        handleViewerInteraction('vip_' + Math.random(), name, null, 500, 'gift');
-    }
-
-    setTimeout(() => {
-        ['Andrei', 'Maria', 'Alex'].forEach((n, idx) => {
-            const t = new WallTarget('init_' + n, n, null, 30);
-            t.x = 250 + idx * 300;
-            targets.push(t);
-        });
-    }, 300);
-
-    animate();
-</script>
+        animate();
+    </script>
 </body>
 </html>
